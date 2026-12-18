@@ -1,0 +1,50 @@
+name: Build fnOS FPK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-fpk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate icons
+        run: python3 scripts/generate_icons.py
+
+      - name: Build and verify FPK
+        run: python3 scripts/build_fpk.py
+
+      - name: Validate nginx.conf with official nginx image
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/fpk/app/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "${{ github.workspace }}/fpk/app/docker/fnos-shim.js:/etc/nginx/fnos-shim.js:ro" \
+            nginx:1.27-alpine \
+            sh -c "mkdir -p /var/run/fnos-gateway && nginx -t"
+
+      - name: Upload FPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent2api-fnos-fpk
+          path: dist/*.fpk
+
+      - name: Create GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*.fpk

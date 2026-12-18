@@ -1,0 +1,25 @@
+#!/bin/bash
+
+log_err() {
+    echo "$1" >&2
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        echo "$1" >> "${TRIM_TEMP_LOGFILE}" 2>/dev/null || true
+    fi
+}
+
+API_PORT="${wizard_api_port:-3065}"
+
+# 仅做参数校验，不在 install_init 阶段写入 TRIM_PKGVAR / TRIM_APPDEST
+case "${API_PORT}" in
+    ''|*[!0-9]*)
+        log_err "无效的 API 网关端口: ${API_PORT}（需为 1-65535 的数字）"
+        exit 1
+        ;;
+esac
+
+if [ "${API_PORT}" -lt 1 ] || [ "${API_PORT}" -gt 65535 ]; then
+    log_err "API 网关端口超出范围: ${API_PORT}（需在 1-65535 之间）"
+    exit 1
+fi
+
+exit 0

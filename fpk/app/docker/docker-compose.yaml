@@ -1,0 +1,50 @@
+services:
+  agent2api:
+    image: ${wizard_image_repo:-aimodcc/agent2api}:${wizard_image_tag:-latest}
+    container_name: agent2api
+    restart: unless-stopped
+    stop_grace_period: 65s
+    ports:
+      # 仅对外暴露 /v1 API 网关端口供外部 AI 客户端调用；
+      # 管理面板通过 AGENT2API_PANEL_PORT 隔离在容器回环，仅经飞牛统一网关（Unix Socket）访问
+      - "${wizard_api_port:-3065}:3065"
+    environment:
+      - TZ=${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
+      - AGENT2API_HOST=0.0.0.0
+      - AGENT2API_PROXY_PORT=3065
+      - AGENT2API_PANEL_PORT=3066
+      - AGENT2API_ADMIN_USER=${wizard_admin_user:-}
+      - AGENT2API_ADMIN_PASSWORD=${wizard_admin_password:-}
+      - AGENT2API_CAPTCHA_ENABLED=${wizard_captcha_enabled:-1}
+      - AGENT2API_SELF_UPDATE=${wizard_self_update:-1}
+      - AGENT2API_TRUSTED_PROXIES=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    volumes:
+      - "${TRIM_PKGVAR}/data:/data"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3065/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  agent2api-gateway:
+    image: nginx:1.27-alpine
+    container_name: agent2api-gateway
+    restart: unless-stopped
+    depends_on:
+      - agent2api
+    # 与 agent2api 共享网络命名空间，确保即使 AGENT2API_PANEL_PORT 仅绑定 127.0.0.1:3066 也能稳定直连
+    network_mode: "service:agent2api"
+    volumes:
+      # 挂载飞牛应用安装目标目录，供 Nginx 创建并监听 ${TRIM_APPDEST}/app.sock
+      - "${TRIM_APPDEST}:/var/run/fnos-gateway:rw"
+      - "${TRIM_APPDEST}/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
+      - "${TRIM_APPDEST}/docker/fnos-shim.js:/etc/nginx/fnos-shim.js:ro"
+      - "${TRIM_APPDEST}/docker/gateway-entrypoint.sh:/usr/local/bin/gateway-entrypoint.sh:ro"
+    entrypoint: ["/bin/sh", "/usr/local/bin/gateway-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /var/run/fnos-gateway/app.sock"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s

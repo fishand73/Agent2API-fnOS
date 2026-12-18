@@ -1,0 +1,60 @@
+#!/bin/bash
+
+APP_DEST="${TRIM_APPDEST:-}"
+PKG_VAR="${TRIM_PKGVAR:-}"
+SOCK_PATH="${APP_DEST}/app.sock"
+
+is_running() {
+    # 优先检测统一网关 Unix Socket 是否已就绪（无需 Docker Socket 特权）
+    if [ -n "${APP_DEST}" ] && [ -S "${SOCK_PATH}" ]; then
+        return 0
+    fi
+
+    # 备选：若当前身份具备 Docker 访问权限，检测容器运行状态
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        local core_running gw_running
+        core_running="$(docker inspect -f '{{.State.Running}}' agent2api 2>/dev/null || echo false)"
+        gw_running="$(docker inspect -f '{{.State.Running}}' agent2api-gateway 2>/dev/null || echo false)"
+        if [ "${core_running}" = "true" ] && [ "${gw_running}" = "true" ]; then
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+case "${1:-}" in
+    start)
+        if [ -n "${PKG_VAR}" ]; then
+            mkdir -p "${PKG_VAR}/data" 2>/dev/null || true
+        fi
+        # 等待 gateway 容器创建 Unix Socket（最多 10 秒，超时不阻塞启动）
+        if [ -n "${APP_DEST}" ]; then
+            i=0
+            while [ "${i}" -lt 10 ]; do
+                if [ -S "${SOCK_PATH}" ]; then
+                    break
+                fi
+                i=$((i + 1))
+                sleep 1
+            done
+        fi
+        exit 0
+        ;;
+    stop)
+        if [ -n "${APP_DEST}" ]; then
+            rm -f "${SOCK_PATH}" 2>/dev/null || true
+        fi
+        exit 0
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        else
+            exit 3
+        fi
+        ;;
+    *)
+        exit 1
+        ;;
+esac

@@ -1,0 +1,15 @@
+appname=agent2api
+version=3.7.3
+display_name=Agent2API
+desc=本地 AI 路由网关与 Agent 客户端接管工具，支持多账号轮询、OpenAI/Anthropic 统一协议，管理面板接入飞牛统一网关（Unix Socket）安全代理。
+platform=all
+source=thirdparty
+maintainer=Agent2ApiFN
+maintainer_url=https://github.com/aimod-cc/Agent2API
+distributor=Agent2ApiFN
+distributor_url=https://github.com/aimod-cc/Agent2API
+desktop_uidir=ui
+desktop_applaunchname=agent2api.main
+service_port=3065
+checkport=false
+ctl_stop=true

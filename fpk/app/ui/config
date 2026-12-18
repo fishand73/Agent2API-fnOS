@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "agent2api.main": {
+      "title": "Agent2API",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/agent2api",
+      "gatewaySocket": "app.sock",
+      "url": "/app/agent2api",
+      "allUsers": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "docker-project": {
+    "projects": [
+      {
+        "name": "agent2api",
+        "path": "docker"
+      }
+    ]
+  }
+}
